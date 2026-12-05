@@ -2,7 +2,8 @@
 const {spawn} = require('node:child_process');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const port = 18548;
+const port = Number(process.env.REAL_ORACLE_TEST_PORT || 18548);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid local test port');
 let test, finished = false, startup = '';
 const chain = spawn(process.execPath, [
   path.join(root, 'node_modules/hardhat/dist/src/cli.js'), 'node',
@@ -23,8 +24,9 @@ chain.on('exit', code => {if (!finished) finish(1, `Local chain exited early (${
 chain.stderr.on('data', data => process.stderr.write(data));
 chain.stdout.on('data', data => {
   if (test || finished) return;
-  startup += data.toString();
-  if (!startup.includes('Started HTTP')) return;
+  const chunk = startup + data.toString();
+  if (!chunk.includes('Started HTTP')) { startup = chunk.slice(-128); return; }
+  startup = '';
   test = spawn(process.execPath, [process.argv[2] || 'test/real-supply-oracle.mjs'], {
     cwd:root, windowsHide:true, stdio:'inherit',
     env:{...process.env, REAL_ORACLE_TEST_RPC:`http://127.0.0.1:${port}`},
