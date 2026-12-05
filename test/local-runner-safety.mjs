@@ -42,3 +42,42 @@ test('occupied RPC port fails without contacting the existing listener', async (
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('V2 test rejects a wrong chain before requesting accounts or sending transactions', async () => {
+  const methods = [];
+  const server = http.createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    const payload = JSON.parse(body);
+    const reply = item => {
+      methods.push(item.method);
+      return item.method === 'eth_chainId'
+        ? {jsonrpc:'2.0', id:item.id, result:'0x1'}
+        : {jsonrpc:'2.0', id:item.id, error:{code:-32601, message:'Synthetic method denied'}};
+    };
+    response.writeHead(200, {'content-type':'application/json'});
+    response.end(JSON.stringify(Array.isArray(payload) ? payload.map(reply) : reply(payload)));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const child = spawn(process.execPath, ['test/oracle.mjs'], {
+      env: {...process.env, REAL_ORACLE_TEST_RPC:`http://127.0.0.1:${server.address().port}`},
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let stderr = '';
+    child.stderr.on('data', chunk => { stderr += chunk.toString(); });
+    let timedOut = false;
+    const timeout = setTimeout(() => { timedOut = true; child.kill('SIGTERM'); }, 30000);
+    const code = await new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('exit', resolve);
+    }).finally(() => clearTimeout(timeout));
+    assert.equal(timedOut, false);
+    assert.ok(Number.isInteger(code) && code !== 0);
+    assert.match(stderr, /tests must run on the isolated local chain/);
+    assert.ok(methods.length > 0);
+    assert.deepEqual([...new Set(methods)], ['eth_chainId']);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
