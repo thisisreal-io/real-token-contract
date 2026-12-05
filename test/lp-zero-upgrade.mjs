@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import solc from 'solc';
 import {ethers} from 'ethers';
+import {localRpc} from './fixtures/local-rpc.mjs';
 
 const root=path.resolve(import.meta.dirname,'..');
 const legacyName='test/fixtures/REALSupplyOracle.before-zero-lp.sol';
@@ -26,7 +27,7 @@ old.storageLayout.storage.forEach((v,i)=>assert.deepEqual(describe(current,curre
 assert.equal(current.storageLayout.storage.at(-1).label,'_lpBurnAddressConfigured');
 console.log('PASS: every existing storage slot, offset and type is preserved; flag is appended');
 
-const p=new ethers.JsonRpcProvider(process.env.REAL_ORACLE_TEST_RPC||'http://127.0.0.1:18548');
+const p=new ethers.JsonRpcProvider(localRpc(process.env.REAL_ORACLE_TEST_RPC||'http://127.0.0.1:18548'));
 try {
 assert.equal((await p.getNetwork()).chainId,31337n);
 const [admin,attacker,dao,reserve,quote,burn]=await Promise.all(Array.from({length:6},(_,i)=>p.getSigner(i)));

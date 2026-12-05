@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import solc from 'solc';
 import {ethers} from 'ethers';
+import {localRpc} from './fixtures/local-rpc.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const source = fs.readFileSync(path.join(root, 'SupplyOracleV2.sol'), 'utf8');
@@ -54,7 +55,8 @@ const output=JSON.parse(solc.compile(JSON.stringify(input),{import:(name)=>{
 }}));
 assert.deepEqual((output.errors||[]).filter(x=>x.severity==='error').map(x=>x.formattedMessage),[]);
 const artifact=(file,name)=>output.contracts[file][name];
-const provider=new ethers.JsonRpcProvider(process.env.REAL_ORACLE_TEST_RPC || 'http://127.0.0.1:18547');
+const provider=new ethers.JsonRpcProvider(localRpc(process.env.REAL_ORACLE_TEST_RPC || 'http://127.0.0.1:18547'));
+assert.equal((await provider.getNetwork()).chainId,31337n,'tests must run on the isolated local chain');
 const [admin,attacker,dao,safe,nextOwner,burnWallet,quoteEth,quoteUsd]=await Promise.all(
     Array.from({length:8},(_,i)=>provider.getSigner(i)));
 const addr=async signer=>signer.getAddress();

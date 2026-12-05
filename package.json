@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "bash test/run.sh",
+    "test": "node --test test/local-runner-safety.mjs && bash test/run.sh",
     "test:real-supply": "node test/run-real-supply.cjs && node test/run-real-supply.cjs test/lp-zero-upgrade.mjs"
   },
   "devDependencies": {
